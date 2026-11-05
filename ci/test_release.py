@@ -67,7 +67,7 @@ class PublicationTest(unittest.TestCase):
         self.git(self.writer, "push", "origin", "main", "refs/tags/1.0.0")
         self.releases = {}
         self.latest = "0.71.1"
-        self.fail = ""
+        self.fail_at = ""
         self.uploads = []
         self.real_run = subprocess.run
         self.real_git = RELEASE.git
@@ -105,8 +105,8 @@ class PublicationTest(unittest.TestCase):
         return root
 
     def fail_once(self, stage: str):
-        if self.fail == stage:
-            self.fail = ""
+        if self.fail_at == stage:
+            self.fail_at = ""
             raise subprocess.CalledProcessError(1, ["test-failure", stage])
 
     def release_git(self, root: str, *args: str) -> str:
@@ -183,7 +183,7 @@ class PublicationTest(unittest.TestCase):
     def test_manual_release_freezes_inputs_and_recovers_each_publication_failure(self):
         self.latest = "0.72.0"
         root = self.clone()
-        self.fail = "create-ack"
+        self.fail_at = "create-ack"
         with self.assertRaises(subprocess.CalledProcessError):
             RELEASE.prepare(root, "1.0.0")
         self.latest = "0.73.0"
@@ -197,7 +197,7 @@ class PublicationTest(unittest.TestCase):
                 plan = RELEASE.prepare(root, "1.0.0")
                 self.assertTrue(plan["frp_changed"])
                 self.build(root, plan)
-                self.fail = stage
+                self.fail_at = stage
                 with self.assertRaises(subprocess.CalledProcessError):
                     RELEASE.publish(root, plan)
                 if stage == "tag":
@@ -218,16 +218,16 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(len(self.releases), 1)
         self.assertEqual(len(self.uploads), 1)
 
-    def test_upstream_retry_merges_branch_progress_and_bumps_once(self):
+    def test_upstream_retry_merges_branch_progress_and_bumps_code_once(self):
         self.first_release()
         self.latest = "0.72.0"
         root = self.clone()
         plan = RELEASE.prepare(root)
-        self.assertEqual((plan["version"], plan["code"]), ("1.0.1", 2))
+        self.assertEqual((plan["tag"], plan["code"]), ("1.0.0-frp0.72.0", 2))
         self.build(root, plan)
         expected = plan["commit"]
         self.advance(ordinary=True)
-        self.fail = "tag"
+        self.fail_at = "tag"
         with self.assertRaises(subprocess.CalledProcessError):
             RELEASE.publish(root, plan)
         self.latest = "0.73.0"
@@ -238,13 +238,20 @@ class PublicationTest(unittest.TestCase):
         self.build(root, retry)
         RELEASE.publish(root, retry)
         self.assertEqual(
-            self.git(root, "log", "--format=%s", "origin/main").count("🐳 chore: bump version to 1.0.1"), 1
+            self.git(root, "log", "--format=%s", "origin/main").count("🔧 build: bump version code to 2"), 1
         )
         self.assertEqual(self.git(root, "show", "origin/main:app.txt"), "later unpublished change")
         self.assertEqual(self.git(root, "show", expected + ":app.txt"), "initial app")
         self.assertIn(
             "MODULE_VERSION_NAME=v1.0\nMODULE_VERSION_CODE=1", self.git(root, "show", expected + ":gradle.properties")
         )
+        following = RELEASE.prepare(root)
+        self.assertEqual((following["tag"], following["code"]), ("1.0.0-frp0.73.0", 3))
+        self.build(root, following)
+        RELEASE.publish(root, following)
+        self.assertEqual(RELEASE.remote_tag_commit(root, plan["tag"]), expected)
+        self.assertEqual(RELEASE.remote_tag_commit(root, following["tag"]), following["commit"])
+        self.assertEqual(RELEASE.prepare(root, "1.0.0")["commit"], self.base)
 
     def test_queued_manual_and_upstream_releases_keep_versions_and_tags_distinct(self):
         self.first_release()
@@ -271,7 +278,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(self.git(queued_root, "show", queued["commit"] + ":app.txt"), "app 1.1.0")
         next_root = self.clone()
         following = RELEASE.prepare(next_root)
-        self.assertEqual((following["version"], following["code"], following["frp"]), ("1.1.1", 4, "0.74.0"))
+        self.assertEqual((following["tag"], following["code"]), ("1.1.0-frp0.74.0", 4))
         self.build(next_root, following)
         RELEASE.publish(next_root, following)
         self.assertEqual(RELEASE.prepare(self.clone()), {})
@@ -294,7 +301,7 @@ class PublicationTest(unittest.TestCase):
 
     def test_conflicts_and_api_failures_preserve_remote_state(self):
         root = self.clone()
-        self.fail = "api"
+        self.fail_at = "api"
         with self.assertRaises(subprocess.CalledProcessError):
             RELEASE.prepare(root, "1.0.0")
         self.assertEqual(self.releases, {})
@@ -320,7 +327,7 @@ class PublicationTest(unittest.TestCase):
         root = self.clone()
         plan = RELEASE.prepare(root, "1.0.0")
         self.build(root, plan)
-        self.fail = "tag"
+        self.fail_at = "tag"
         with self.assertRaises(subprocess.CalledProcessError):
             RELEASE.publish(root, plan)
         self.assertEqual(RELEASE.tag_commit(root, plan["tag"]), plan["commit"])

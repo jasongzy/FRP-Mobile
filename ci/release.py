@@ -243,8 +243,6 @@ def prepare(root: str, source_tag: str = "", frp_tag: str = "") -> dict:
             if version_tuple(upstream) <= bundled:
                 print("The latest stable frp version is already integrated.")
                 return {}
-            major, minor, patch = version_tuple(version)
-            version = f"{major}.{minor}.{patch + 1}"
             code += 1
         code = max(code, max((item["code"] for item in plans), default=0) + 1)
         if not 0 < code <= 2_100_000_000:
@@ -294,8 +292,7 @@ def commit_release(root: str, plan: dict):
         raise ValueError("UNEXPECTED_RELEASE_CHANGES: only version and dependency files may change")
     path = os.path.join(root, "gradle.properties")
     config = read(path)
-    updated = replace_once(config, r"^VERSION_NAME=.+$", "VERSION_NAME=" + plan["version"])
-    updated = replace_once(updated, r"^VERSION_CODE=.+$", f"VERSION_CODE={plan['code']}")
+    updated = replace_once(config, r"^VERSION_CODE=.+$", f"VERSION_CODE={plan['code']}")
     marker = f"FRP-Mobile-Release: {plan['tag']}"
     git(root, "add", "--", *VERSION_FILES)
     if git(root, "diff", "--cached", "--name-only"):
@@ -304,12 +301,7 @@ def commit_release(root: str, plan: dict):
     if config != updated:
         write(path, updated)
         git(root, "add", "gradle.properties")
-        subject = (
-            f"bump version to {plan['version']}"
-            if property_value(config, "VERSION_NAME") != plan["version"]
-            else f"bump version code to {plan['code']}"
-        )
-        git(root, "commit", "-m", "🐳 chore: " + subject + "\n\n" + marker)
+        git(root, "commit", "-m", f"🔧 build: bump version code to {plan['code']}\n\n{marker}")
     plan["commit"] = git(root, "rev-parse", "HEAD")
     verify_commit(root, plan, plan["commit"])
 
