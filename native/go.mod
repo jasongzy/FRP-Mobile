@@ -3,7 +3,7 @@ module github.com/jasongzy/frp-mobile
 go 1.27.3
 
 require (
-	github.com/fatedier/frp v0.72.1
+	github.com/fatedier/frp v0.73.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	golang.org/x/sys v0.51.0
 )
@@ -14,8 +14,8 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/coreos/go-oidc/v3 v3.22.0 // indirect
-	github.com/fatedier/golib v0.8.2 // indirect
-	github.com/fatedier/yamux v0.3.1 // indirect
+	github.com/fatedier/golib v0.8.5 // indirect
+	github.com/fatedier/yamux v0.4.2 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
 	github.com/gorilla/mux v1.8.1 // indirect
